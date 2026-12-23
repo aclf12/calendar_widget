@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calendar Widget</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="shell" class="widget-shell theme-dark font-normal">
+    <!-- Cabeçalho superior (arrastável) -->
+    <header class="widget-header">
+      <div class="header-date-info">
+        <span id="live-clock" class="live-clock">--:--</span>
+        <span id="today-label" class="today-label">Carregando...</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-lock" class="icon-btn" title="Travar/Destravar posição"></button>
+        <button id="btn-hide" class="icon-btn" title="Ocultar para a bandeja">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button id="btn-quit" class="icon-btn" title="Sair do aplicativo">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Lista de Navegação Principal -->
+    <nav class="nav-tabs" aria-label="Navegação principal">
+      <button type="button" id="nav-agenda" class="nav-tab is-active" data-tab="agenda">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>Agenda</span>
+      </button>
+
+      <button type="button" id="nav-timer" class="nav-tab" data-tab="timer">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/>
+        </svg>
+        <span>Cronômetro</span>
+        <span id="nav-timer-badge" class="nav-timer-badge is-hidden">25:00</span>
+      </button>
+
+      <button type="button" id="nav-categories" class="nav-tab" data-tab="categories">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/>
+        </svg>
+        <span>Categorias</span>
+      </button>
+
+      <button type="button" id="nav-settings" class="nav-tab nav-tab-icon" data-tab="settings" title="Configurações e Temas">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </nav>
+
+    <!-- PÁGINA 1: Agenda -->
+    <main id="view-main" class="view-page view-main">
+      <section id="calendar-card" class="calendar-card">
+        <div id="calendar-expanded" class="calendar-expanded">
+          <div class="calendar-nav">
+            <h2 id="month-year-label" class="month-year-label">Mês Ano</h2>
+            <div class="nav-controls">
+              <button id="btn-prev-month" class="nav-btn" title="Mês anterior">‹</button>
+              <button id="btn-today" class="today-btn" title="Ir para hoje">Hoje</button>
+              <button id="btn-next-month" class="nav-btn" title="Próximo mês">›</button>
+              <button id="btn-hide-calendar" class="collapse-btn" title="Ocultar calendário">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="weekdays-row" class="weekdays-row"></div>
+          <div id="days-grid" class="days-grid"></div>
+        </div>
+
+        <div id="calendar-collapsed" class="calendar-collapsed is-hidden">
+          <div class="compact-day-nav">
+            <button id="btn-prev-day" class="nav-btn" title="Dia anterior">‹</button>
+            <button id="btn-today-compact" class="compact-date-btn" title="Clique para voltar para Hoje">
+              <span id="compact-date-label">Hoje</span>
+            </button>
+            <button id="btn-next-day" class="nav-btn" title="Próximo dia">›</button>
+          </div>
+          <button id="btn-show-calendar" class="show-cal-btn" title="Mostrar calendário completo">
+            <span>Calendário</span>
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <div id="holiday-banner" class="holiday-banner is-hidden">
+        <span class="holiday-dot"></span>
+        <span id="holiday-name">Feriado</span>
+      </div>
+
+      <section class="todo-section">
+        <div class="todo-header">
+          <div class="todo-day-meta">
+            <span id="selected-day-text" class="selected-day-text">Hoje</span>
+            <span id="day-progress-text" class="day-progress-text">0/0</span>
+          </div>
+          <div class="todo-header-actions">
+            <button id="btn-focus-mode" class="focus-toggle-btn is-on" title="Ativar/Desativar foco e alertas das rotinas">
+              <span class="focus-dot"></span>
+              <span id="focus-mode-label">Foco</span>
+            </button>
+            <button id="btn-toggle-completed" class="mini-btn" title="Ocultar/Mostrar concluídas">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+            <button id="btn-open-form" class="add-btn">+ Rotina</button>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <div id="focus-paused-banner" class="focus-paused-banner is-hidden">
+          <span>Modo foco desativado — alertas das rotinas pausados.</span>
+          <button type="button" id="btn-resume-focus" class="inline-link-btn">Ativar</button>
+        </div>
+
+        <ul id="todo-list" class="todo-list"></ul>
+      </section>
+    </main>
+
+    <!-- PÁGINA 2: Cronômetro / Pomodoro -->
+    <section id="view-timer" class="view-page view-timer is-hidden">
+      <div id="timer-mode-list" class="timer-mode-list" role="tablist">
+        <button type="button" class="mode-pill is-active" data-mode="pomodoro25">Pomodoro 25/5</button>
+        <button type="button" class="mode-pill" data-mode="pomodoro50">Foco 50/10</button>
+        <button type="button" class="mode-pill" data-mode="countdown">Regressivo</button>
+        <button type="button" class="mode-pill" data-mode="stopwatch">Livre</button>
+      </div>
+
+      <div id="timer-custom-wrap" class="timer-custom-box is-hidden">
+        <div class="timer-custom-input-row">
+          <label class="field-label" for="timer-custom-min">Tempo (min):</label>
+          <input
+            type="number"
+            id="timer-custom-min"
+            class="form-input timer-min-input"
+            min="1"
+            max="360"
+            value="30"
+          />
+        </div>
+        <div id="timer-presets" class="timer-presets">
+          <button type="button" class="preset-btn" data-min="15">15m</button>
+          <button type="button" class="preset-btn" data-min="30">30m</button>
+          <button type="button" class="preset-btn" data-min="45">45m</button>
+          <button type="button" class="preset-btn" data-min="60">1h</button>
+        </div>
+      </div>
+
+      <div id="timer-card" class="timer-card">
+        <span id="timer-phase-badge" class="timer-phase-badge">Foco · Ciclo 1</span>
+        <div id="timer-display" class="timer-display">25:00</div>
+        <div class="timer-progress-track">
+          <div id="timer-progress-fill" class="timer-progress-fill"></div>
+        </div>
+
+        <div class="timer-controls">
+          <button type="button" id="btn-timer-start" class="btn-primary timer-main-btn">Iniciar</button>
+          <button type="button" id="btn-timer-reset" class="btn-secondary timer-icon-btn" title="Reiniciar cronômetro">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          </button>
+          <button type="button" id="timer-mute-btn" class="btn-secondary timer-icon-btn" title="Ativar/Silenciar alerta sonoro"></button>
+        </div>
+      </div>
+
+      <div class="timer-link-card">
+        <label class="field-label" for="timer-task-select">Rotina vinculada (salva seu tempo no dia)</label>
+        <select id="timer-task-select" class="form-select"></select>
+        <span id="timer-tracked-info" class="timer-tracked-info">Selecione uma rotina para contabilizar o tempo focado.</span>
+      </div>
+    </section>
+
+    <!-- PÁGINA 3: Criar / Editar Tarefa ou Rotina -->
+    <section id="view-editor" class="view-page view-editor is-hidden">
+      <div class="editor-topbar">
+        <button type="button" id="btn-back-main" class="back-btn">← Voltar</button>
+        <h2 id="editor-page-title" class="editor-page-title">Nova Rotina</h2>
+      </div>
+
+      <form id="task-form" class="editor-form">
+        <div class="field-group">
+          <label class="field-label" for="task-title">Título da atividade</label>
+          <input
+            type="text"
+            id="task-title"
+            class="form-input"
+            placeholder="Ex: Estudar, Trabalho, Treino..."
+            maxlength="120"
+            required
+          />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="task-start-date">Data de início</label>
+          <input type="date" id="task-start-date" class="form-input" required />
+        </div>
+
+        <div class="form-row">
+          <div class="field-group flex-1">
+            <label class="field-label" for="task-start-time">Hora de início</label>
+            <input type="time" id="task-start-time" class="form-input" />
+          </div>
+          <div class="field-group flex-1">
+            <label class="field-label" for="task-end-time">Hora de término</label>
+            <input type="time" id="task-end-time" class="form-input" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group flex-1">
+            <div class="label-row">
+              <label class="field-label" for="task-category">Categoria</label>
+              <button type="button" id="btn-manage-categories" class="inline-link-btn">Editar categorias</button>
+            </div>
+            <select id="task-category" class="form-select"></select>
+          </div>
+          <div class="field-group flex-1">
+            <label class="field-label" for="task-priority">Prioridade</label>
+            <select id="task-priority" class="form-select">
+              <option value="low">Baixa</option>
+              <option value="medium" selected>Média</option>
+              <option value="high">Alta</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Cor da tarefa</span>
+          <div class="color-picker-row">
+            <div id="color-swatches" class="color-swatches">
+              <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6"></button>
+              <button type="button" class="swatch" data-color="#8b5cf6" style="background:#8b5cf6"></button>
+              <button type="button" class="swatch" data-color="#22c55e" style="background:#22c55e"></button>
+              <button type="button" class="swatch" data-color="#f59e0b" style="background:#f59e0b"></button>
+              <button type="button" class="swatch" data-color="#ec4899" style="background:#ec4899"></button>
+              <button type="button" class="swatch" data-color="#ef4444" style="background:#ef4444"></button>
+              <button type="button" class="swatch" data-color="#06b6d4" style="background:#06b6d4"></button>
+            </div>
+            <input type="color" id="task-color" class="color-native" value="#3b82f6" title="Escolher cor personalizada" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="task-recurrence">Repetição da rotina</label>
+          <select id="task-recurrence" class="form-select">
+            <option value="daily">Todos os dias</option>
+            <option value="weekdays">Segunda a Sexta</option>
+            <option value="custom">Escolher dias da semana...</option>
+            <option value="monthly">Mensal (neste dia do mês)</option>
+            <option value="none">Apenas nesta data (única)</option>
+          </select>
+        </div>
+
+        <div id="custom-days-picker" class="custom-days-picker is-hidden">
+          <button type="button" class="day-pill" data-day="0">Dom</button>
+          <button type="button" class="day-pill is-active" data-day="1">Seg</button>
+          <button type="button" class="day-pill is-active" data-day="2">Ter</button>
+          <button type="button" class="day-pill is-active" data-day="3">Qua</button>
+          <button type="button" class="day-pill is-active" data-day="4">Qui</button>
+          <button type="button" class="day-pill is-active" data-day="5">Sex</button>
+          <button type="button" class="day-pill" data-day="6">Sáb</button>
+        </div>
+
+        <div class="editor-footer">
+          <button type="button" id="btn-delete-in-editor" class="btn-danger is-hidden">Excluir</button>
+          <div class="editor-footer-right">
+            <button type="button" id="btn-cancel-form" class="btn-secondary">Cancelar</button>
+            <button type="submit" id="btn-save-task" class="btn-primary">Salvar</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- PÁGINA 4: Gerenciador de Categorias Personalizadas -->
+    <section id="view-categories" class="view-page view-categories is-hidden">
+      <div id="cat-back-topbar" class="editor-topbar is-hidden">
+        <button type="button" id="btn-back-categories" class="back-btn">← Voltar à rotina</button>
+        <h2 class="editor-page-title">Minhas Categorias</h2>
+      </div>
+
+      <form id="category-form" class="cat-form">
+        <div class="field-group">
+          <label class="field-label" for="cat-name-input" id="cat-form-label">Nova categoria</label>
+          <input
+            type="text"
+            id="cat-name-input"
+            class="form-input"
+            placeholder="Ex: Faculdade, Inglês, Academia, Projeto..."
+            maxlength="32"
+            required
+          />
+        </div>
+
+        <div class="color-picker-row">
+          <div id="cat-color-swatches" class="color-swatches">
+            <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6"></button>
+            <button type="button" class="swatch" data-color="#8b5cf6" style="background:#8b5cf6"></button>
+            <button type="button" class="swatch" data-color="#22c55e" style="background:#22c55e"></button>
+            <button type="button" class="swatch" data-color="#f59e0b" style="background:#f59e0b"></button>
+            <button type="button" class="swatch" data-color="#ec4899" style="background:#ec4899"></button>
+            <button type="button" class="swatch" data-color="#ef4444" style="background:#ef4444"></button>
+            <button type="button" class="swatch" data-color="#06b6d4" style="background:#06b6d4"></button>
+          </div>
+          <input type="color" id="cat-color-input" class="color-native" value="#3b82f6" title="Cor personalizada" />
+        </div>
+
+        <div class="cat-form-actions">
+          <button type="button" id="btn-cancel-cat-edit" class="btn-secondary is-hidden">Cancelar edição</button>
+          <button type="submit" id="btn-save-category" class="btn-primary">Adicionar categoria</button>
+        </div>
+      </form>
+
+      <ul id="categories-list" class="categories-list"></ul>
+    </section>
+
+    <!-- PÁGINA 5: Configurações Completas -->
+    <section id="view-settings" class="view-page view-settings is-hidden">
+      <!-- Bloco 1: Aparência -->
+      <div class="settings-group">
+        <h3 class="settings-group-title">Aparência e Tema</h3>
+
+        <div class="setting-row">
+          <label class="setting-label" for="set-theme">Tema</label>
+          <select id="set-theme" class="form-select setting-control-sm">
+            <option value="dark">Escuro</option>
+            <option value="light">Claro</option>
+            <option value="system">Automático (Windows)</option>
+          </select>
+        </div>
+
+        <div class="setting-block">
+          <span class="setting-label">Cor de destaque</span>
+          <div class="color-picker-row">
+            <div id="set-accent-swatches" class="color-swatches">
+              <button type="button" class="swatch" data-color="#6366f1" style="background:#6366f1"></button>
+              <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6"></button>
+              <button type="button" class="swatch" data-color="#10b981" style="background:#10b981"></button>
+              <button type="button" class="swatch" data-color="#f59e0b" style="background:#f59e0b"></button>
+              <button type="button" class="swatch" data-color="#ec4899" style="background:#ec4899"></button>
+              <button type="button" class="swatch" data-color="#ef4444" style="background:#ef4444"></button>
+              <button type="button" class="swatch" data-color="#06b6d4" style="background:#06b6d4"></button>
+            </div>
+            <input type="color" id="set-accent-color" class="color-native" value="#6366f1" title="Cor personalizada" />
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <div class="label-row">
+            <label class="setting-label" for="set-opacity">Opacidade do fundo</label>
+            <span id="set-opacity-val" class="setting-value">90%</span>
+          </div>
+          <input type="range" id="set-opacity" class="setting-range" min="25" max="100" step="1" value="90" />
+        </div>
+
+        <div class="setting-block">
+          <div class="label-row">
+            <label class="setting-label" for="set-radius">Arredondamento das bordas</label>
+            <span id="set-radius-val" class="setting-value">16px</span>
+          </div>
+          <input type="range" id="set-radius" class="setting-range" min="0" max="24" step="1" value="16" />
+        </div>
+
+        <div class="setting-row">
+          <label class="setting-label" for="set-font-size">Tamanho da fonte</label>
+          <select id="set-font-size" class="form-select setting-control-sm">
+            <option value="small">Pequena</option>
+            <option value="normal">Normal</option>
+            <option value="large">Grande</option>
+          </select>
+        </div>
+
+        <label class="setting-toggle">
+          <span>Modo compacto (mais espaço para rotinas)</span>
+          <input type="checkbox" id="set-compact" />
+        </label>
+      </div>
+
+      <!-- Bloco 2: Calendário e Relógio -->
+      <div class="settings-group">
+        <h3 class="settings-group-title">Calendário e Relógio</h3>
+
+        <div class="setting-row">
+          <label class="setting-label" for="set-week-start">Semana começa em</label>
+          <select id="set-week-start" class="form-select setting-control-sm">
+            <option value="0">Domingo</option>
+            <option value="1">Segunda-feira</option>
+          </select>
+        </div>
+
+        <label class="setting-toggle">
+          <span>Mostrar número das semanas</span>
+          <input type="checkbox" id="set-week-numbers" />
+        </label>
+
+        <label class="setting-toggle">
+          <span>Destacar feriados nacionais (Brasil)</span>
+          <input type="checkbox" id="set-holidays" />
+        </label>
+
+        <label class="setting-toggle">
+          <span>Mostrar segundos no relógio</span>
+          <input type="checkbox" id="set-clock-seconds" />
+        </label>
+
+        <label class="setting-toggle">
+          <span>Formato 24 horas</span>
+          <input type="checkbox" id="set-clock-24h" />
+        </label>
+      </div>
+
+      <!-- Bloco 3: Comportamento no Windows -->
+      <div class="settings-group">
+        <h3 class="settings-group-title">Comportamento no Windows</h3>
+
+        <label class="setting-toggle">
+          <span>Sempre no topo das janelas</span>
+          <input type="checkbox" id="set-always-on-top" />
+        </label>
+
+        <label class="setting-toggle">
+          <span>Travar posição e tamanho</span>
+          <input type="checkbox" id="set-locked" />
+        </label>
+
+        <label class="setting-toggle">
+          <span>Modo Click-Through (Ctrl+Shift+M)</span>
+          <input type="checkbox" id="set-click-through" />
+        </label>
+
+        <label class="setting-toggle">
+          <span>Iniciar junto com o Windows</span>
+          <input type="checkbox" id="set-auto-start" />
+        </label>
+        
+        <label class="setting-toggle">
+          <span>Modo foco ativo (alertas das rotinas)</span>
+          <input type="checkbox" id="set-focus-mode" />
+        </label>
+
+        <label class="setting-toggle">
+          <span>Alerta sonoro ao finalizar tempo</span>
+          <input type="checkbox" id="set-sound-enabled" />
+        </label>
+      </div>
+
+      <!-- Bloco 4: Dados Locais e Backup -->
+      <div class="settings-group">
+        <h3 class="settings-group-title">Dados Locais e Backup</h3>
+        <div class="backup-grid">
+          <button type="button" id="btn-export-backup" class="btn-primary">Exportar (.json)</button>
+          <button type="button" id="btn-import-backup" class="btn-secondary">Importar (.json)</button>
+          <button type="button" id="btn-open-data-folder" class="btn-secondary">Abrir pasta de dados</button>
+          <button type="button" id="btn-reset-appearance" class="btn-secondary">Resetar visual</button>
+        </div>
+        <p id="backup-feedback" class="backup-feedback is-hidden"></p>
+      </div>
+    </section>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

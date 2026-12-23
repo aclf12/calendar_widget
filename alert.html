@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Alerta de Rotina</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #f3f4f6;
+      user-select: none;
+    }
+
+    .alert-card {
+      width: 100%;
+      height: 100%;
+      background: rgba(20, 20, 26, 0.96);
+      border: 1px solid rgba(129, 140, 248, 0.55);
+      border-top: 4px solid #6366f1;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      -webkit-app-region: drag;
+    }
+
+    .alert-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .alert-text {
+      min-width: 0;
+    }
+
+    .alert-heading {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .alert-subtitle {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.78);
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-close {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.65);
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      flex-shrink: 0;
+      -webkit-app-region: no-drag;
+    }
+
+    .btn-close:hover {
+      background: rgba(239, 68, 68, 0.35);
+      color: #ffffff;
+    }
+
+    .alert-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      -webkit-app-region: no-drag;
+    }
+
+    .extend-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .extend-label {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.6);
+      margin-right: 2px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s ease;
+    }
+
+    .btn-extend {
+      background: rgba(99, 102, 241, 0.25);
+      border: 1px solid rgba(129, 140, 248, 0.45);
+      color: #e0e7ff;
+    }
+
+    .btn-extend:hover {
+      background: #6366f1;
+      color: #ffffff;
+    }
+
+    .btn-done {
+      background: #22c55e;
+      color: #052e16;
+    }
+
+    .btn-done:hover {
+      background: #4ade80;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="alert-card" class="alert-card">
+    <div class="alert-top">
+      <div class="alert-text">
+        <div id="alert-heading" class="alert-heading">⏰ Tempo encerrado!</div>
+        <div id="alert-subtitle" class="alert-subtitle">Sua rotina chegou ao fim.</div>
+      </div>
+      <button id="btn-dismiss" class="btn-close" title="Fechar alerta">✕</button>
+    </div>
+
+    <div class="alert-actions">
+      <div class="extend-group">
+        <span class="extend-label">Mais tempo:</span>
+        <button class="btn btn-extend" data-min="5">+5 min</button>
+        <button class="btn btn-extend" data-min="10">+10 min</button>
+        <button class="btn btn-extend" data-min="15">+15 min</button>
+      </div>
+      <button id="btn-complete" class="btn btn-done">✓ Concluir</button>
+    </div>
+  </div>
+
+  <script>
+    const alertCard = document.getElementById('alert-card');
+    const alertHeading = document.getElementById('alert-heading');
+    const alertSubtitle = document.getElementById('alert-subtitle');
+    const btnComplete = document.getElementById('btn-complete');
+    const btnDismiss = document.getElementById('btn-dismiss');
+
+    let currentPayload = null;
+
+    window.widgetAPI.onAlertData((payload) => {
+      currentPayload = payload;
+      alertHeading.textContent = payload.title || '⏰ Tempo encerrado!';
+      alertSubtitle.textContent = payload.message || 'Sua rotina chegou ao fim.';
+
+      if (payload.accentColor) {
+        alertCard.style.borderTopColor = payload.accentColor;
+      } else {
+        alertCard.style.borderTopColor = '#6366f1';
+      }
+
+      btnComplete.classList.toggle('is-hidden', !payload.taskId);
+    });
+
+    document.querySelectorAll('.btn-extend').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const minutes = Number(btn.dataset.min);
+        window.widgetAPI.sendAlertAction({
+          action: 'extend',
+          minutes,
+          payload: currentPayload
+        });
+      });
+    });
+
+    btnComplete.addEventListener('click', () => {
+      window.widgetAPI.sendAlertAction({
+        action: 'complete',
+        payload: currentPayload
+      });
+    });
+
+    btnDismiss.addEventListener('click', () => {
+      window.widgetAPI.sendAlertAction({
+        action: 'dismiss',
+        payload: currentPayload
+      });
+    });
+  </script>
+</body>
+</html>
