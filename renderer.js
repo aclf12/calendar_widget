@@ -302,11 +302,10 @@ function renderCategoriesList() {
           <span class="cat-item-name">${escapeHtml(cat.label)}</span>
           <div class="cat-item-actions">
             <button type="button" class="task-action-btn btn-cat-edit" title="Editar categoria">${ICONS.edit}</button>
-            ${
-              canDelete
-                ? `<button type="button" class="task-action-btn btn-delete btn-cat-del" title="Excluir categoria">${ICONS.trash}</button>`
-                : ''
-            }
+            ${canDelete
+          ? `<button type="button" class="task-action-btn btn-delete btn-cat-del" title="Excluir categoria">${ICONS.trash}</button>`
+          : ''
+        }
           </div>
         </li>
       `;
@@ -1383,11 +1382,10 @@ function renderTodoSection() {
           </button>
           <div class="task-content">
             <div class="task-top-line">
-              ${
-                timeRange
-                  ? `<span class="task-time" title="${wasAdjusted ? 'Horário ajustado hoje (volta ao padrão amanhã)' : ''}">${escapeHtml(timeRange)}${wasAdjusted ? ' ↻' : ''}</span>`
-                  : ''
-              }
+              ${timeRange
+          ? `<span class="task-time" title="${wasAdjusted ? 'Horário ajustado hoje (volta ao padrão amanhã)' : ''}">${escapeHtml(timeRange)}${wasAdjusted ? ' ↻' : ''}</span>`
+          : ''
+        }
               <span class="task-title">${escapeHtml(task.title)}</span>
             </div>
             <div class="task-meta">
@@ -1939,5 +1937,38 @@ async function init() {
 
   setInterval(updateClockAndCheckMidnight, 1000);
 }
+// Passar meses com o scroll do mouse em cima do calendário
+let lastCalendarWheel = 0;
 
+calendarExpanded.addEventListener(
+  'wheel',
+  (e) => {
+    if (e.deltaY === 0) return;
+    e.preventDefault();
+
+    // Pequena trava para não pular vários meses de uma vez (principalmente em touchpad)
+    const now = Date.now();
+    if (now - lastCalendarWheel < 140) return;
+    lastCalendarWheel = now;
+
+    if (e.deltaY > 0) {
+      // Rolar para baixo: próximo mês
+      viewMonth++;
+      if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear++;
+      }
+    } else {
+      // Rolar para cima: mês anterior
+      viewMonth--;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear--;
+      }
+    }
+
+    renderCalendar();
+  },
+  { passive: false }
+);
 init();
