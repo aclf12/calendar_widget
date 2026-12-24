@@ -20,7 +20,8 @@
       "index.html",
       "alert.html",
       "style.css",
-      "package.json"
+      "package.json",
+      "assets/icon.png"
     ],
     "win": {
       "target": [
