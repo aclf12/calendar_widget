@@ -5,7 +5,10 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win"
+    "build": "electron-builder",
+    "dev:ui": "vite",
+    "build:ui": "vite build"
+    
   },
   "build": {
     "appId": "com.widget_calendar.app",
@@ -43,6 +46,7 @@
   "type": "commonjs",
   "devDependencies": {
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "vite": "^8.4.6"
   }
 }
