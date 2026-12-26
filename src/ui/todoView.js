@@ -1,6 +1,11 @@
-import { parseDateKey } from '../core/calendar.js';
+import { formatDateKey, parseDateKey } from '../core/calendar.js';
 import { getHolidayName } from '../core/holidays.js';
-import { getTasksForDate } from '../core/tasks.js';
+import {
+  getAllActiveTasks,
+  getTaskActionDate,
+  getTasksForDate,
+  isTaskCompleted,
+} from '../core/tasks.js';
 
 const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -10,12 +15,22 @@ const fullDateFormatter = new Intl.DateTimeFormat('pt-BR', {
   month: 'short',
 });
 
+const shortDateFormatter = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+});
+
 function escapeHtml(str) {
   return String(str)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
+}
+
+function formatShortDate(dateKey) {
+  if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return '';
+  return shortDateFormatter.format(parseDateKey(dateKey));
 }
 
 function formatRecurrenceLabel(rec) {
@@ -33,12 +48,41 @@ function formatRecurrenceLabel(rec) {
   return '';
 }
 
+function getDateBadge(task, todayKey, done) {
+  const recType = task.recurrence?.type ?? 'once';
+  const shortDate = formatShortDate(task.date);
+
+  if (recType !== 'once') {
+    if (task.date && task.date > todayKey && shortDate) {
+      return { text: `📅 A partir de ${shortDate}`, className: 'is-future' };
+    }
+    return null;
+  }
+
+  if (!task.date || !shortDate) {
+    return { text: 'Sem data', className: 'is-future' };
+  }
+
+  if (task.date === todayKey) {
+    return { text: `Hoje • ${shortDate}`, className: 'is-today' };
+  }
+
+  if (task.date < todayKey) {
+    return done
+      ? { text: `✓ ${shortDate}`, className: 'is-done' }
+      : { text: `⚠ Atrasada • ${shortDate}`, className: 'is-overdue' };
+  }
+
+  return { text: `📅 ${shortDate}`, className: 'is-future' };
+}
+
 export function createTodoView(
   container,
   { onAddTask, onToggleTask, onToggleFocus, onExtendTask, onDeleteTask }
 ) {
   let activeDate = '';
   let activeFilter = 'all'; // 'all' | 'pending' | 'completed'
+  let activeScope = 'all'; // 'all' (todas as datas) | 'day' (somente dia selecionado)
   let lastProps = null;
 
   container.addEventListener('change', (e) => {
@@ -86,16 +130,19 @@ export function createTodoView(
     const el = e.target.closest('[data-action]');
     if (!el) return;
 
-    const { action, id, minutes, filter } = el.dataset;
+    const { action, id, minutes, filter, date } = el.dataset;
     if (action === 'set-filter' && filter) {
       activeFilter = filter;
       if (lastProps) render(lastProps);
+    } else if (action === 'toggle-scope') {
+      activeScope = activeScope === 'all' ? 'day' : 'all';
+      if (lastProps) render(lastProps);
     } else if (action === 'toggle-task' && id) {
-      onToggleTask(id, activeDate);
+      onToggleTask(id, date || activeDate);
     } else if (action === 'toggle-focus' && id) {
       onToggleFocus?.(id);
     } else if (action === 'extend-task' && id) {
-      onExtendTask(id, Number(minutes), activeDate);
+      onExtendTask(id, Number(minutes), date || activeDate);
     } else if (action === 'delete-task' && id) {
       onDeleteTask(id);
     }
@@ -106,31 +153,39 @@ export function createTodoView(
     const { selectedDate, tasks, categories } = props;
     activeDate = selectedDate;
 
+    const todayKey = formatDateKey(new Date());
     const activeCategories = categories.filter((c) => !c.deletedAt);
     const categoryMap = new Map(activeCategories.map((c) => [c.id, c]));
-    const dayTasks = getTasksForDate(tasks, selectedDate);
+    const visibleTasks =
+      activeScope === 'all'
+        ? getAllActiveTasks(tasks, todayKey)
+        : getTasksForDate(tasks, selectedDate);
+
     const holiday = getHolidayName(selectedDate);
     const formattedDate = fullDateFormatter.format(parseDateKey(selectedDate));
 
-    const totalCount = dayTasks.length;
-    const completedCount = dayTasks.filter((t) => t.completedDates.includes(selectedDate)).length;
+    const totalCount = visibleTasks.length;
+    const completedCount = visibleTasks.filter((t) => isTaskCompleted(t, selectedDate)).length;
     const pendingCount = totalCount - completedCount;
 
-    const filteredTasks = dayTasks.filter((task) => {
-      const done = task.completedDates.includes(selectedDate);
+    const filteredTasks = visibleTasks.filter((task) => {
+      const done = isTaskCompleted(task, selectedDate);
       if (activeFilter === 'pending') return !done;
       if (activeFilter === 'completed') return done;
       return true;
     });
 
+    const scopeSuffix = activeScope === 'all' ? '' : ' neste dia';
     const emptyMessage =
       totalCount === 0
-        ? 'Nenhuma rotina para este dia.'
+        ? activeScope === 'all'
+          ? 'Nenhuma rotina cadastrada.'
+          : 'Nenhuma rotina para este dia.'
         : activeFilter === 'pending'
-          ? 'Todas as rotinas deste dia foram concluídas!'
+          ? `Todas as rotinas${scopeSuffix} foram concluídas!`
           : activeFilter === 'completed'
-            ? 'Nenhuma rotina concluída neste dia.'
-            : 'Nenhuma rotina para este dia.';
+            ? `Nenhuma rotina concluída${scopeSuffix}.`
+            : 'Nenhuma rotina encontrada.';
 
     const categoryOptions = activeCategories
       .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
@@ -150,7 +205,8 @@ export function createTodoView(
         ? `<div class="empty-state">${emptyMessage}</div>`
         : filteredTasks
             .map((task) => {
-              const done = task.completedDates.includes(selectedDate);
+              const actionDate = getTaskActionDate(task, selectedDate);
+              const done = isTaskCompleted(task, selectedDate);
               const cat = categoryMap.get(task.categoryId);
               const borderColor = cat?.color ?? 'var(--accent)';
               const hasTime = task.startTime && task.endTime;
@@ -158,12 +214,23 @@ export function createTodoView(
                 ? `${task.startTime} - ${task.endTime}`
                 : task.startTime || task.endTime || '';
               const recLabel = formatRecurrenceLabel(task.recurrence);
+              const dateBadge = getDateBadge(task, todayKey, done);
               const focusActive = Boolean(task.focusAlert);
               const focusTitle = task.endTime
                 ? focusActive
                   ? `Alerta ativo para ${task.endTime} (clique para desativar)`
                   : `Ativar alerta de término às ${task.endTime}`
                 : 'Defina um horário de fim para disparar o alerta';
+
+              const metaParts = [];
+              if (dateBadge) {
+                metaParts.push(
+                  `<span class="task-date-badge ${dateBadge.className}">${escapeHtml(dateBadge.text)}</span>`
+                );
+              }
+              if (recLabel) {
+                metaParts.push(`<span class="task-rec-badge">↻ ${escapeHtml(recLabel)}</span>`);
+              }
 
               return `
                 <article class="task-card ${done ? 'is-done' : ''}" style="border-left-color:${borderColor}">
@@ -173,11 +240,12 @@ export function createTodoView(
                       ${done ? 'checked' : ''}
                       data-action="toggle-task"
                       data-id="${escapeHtml(task.id)}"
+                      data-date="${escapeHtml(actionDate)}"
                     />
                     <span class="task-title">${escapeHtml(task.title)}</span>
                     ${timeLabel ? `<span class="task-time">${escapeHtml(timeLabel)}</span>` : ''}
                   </div>
-                  ${recLabel ? `<div class="task-meta"><span class="task-rec-badge">↻ ${escapeHtml(recLabel)}</span></div>` : ''}
+                  ${metaParts.length > 0 ? `<div class="task-meta">${metaParts.join('')}</div>` : ''}
                   <div class="task-actions">
                     <div class="cascade-group">
                       <button
@@ -192,9 +260,9 @@ export function createTodoView(
                       ${
                         hasTime
                           ? `
-                            <button type="button" class="chip-btn" data-action="extend-task" data-id="${escapeHtml(task.id)}" data-minutes="5">+5m</button>
-                            <button type="button" class="chip-btn" data-action="extend-task" data-id="${escapeHtml(task.id)}" data-minutes="10">+10m</button>
-                            <button type="button" class="chip-btn" data-action="extend-task" data-id="${escapeHtml(task.id)}" data-minutes="15">+15m</button>
+                            <button type="button" class="chip-btn" data-action="extend-task" data-id="${escapeHtml(task.id)}" data-date="${escapeHtml(actionDate)}" data-minutes="5">+5m</button>
+                            <button type="button" class="chip-btn" data-action="extend-task" data-id="${escapeHtml(task.id)}" data-date="${escapeHtml(actionDate)}" data-minutes="10">+10m</button>
+                            <button type="button" class="chip-btn" data-action="extend-task" data-id="${escapeHtml(task.id)}" data-date="${escapeHtml(actionDate)}" data-minutes="15">+15m</button>
                           `
                           : ''
                       }
@@ -209,7 +277,17 @@ export function createTodoView(
     container.innerHTML = `
       <div class="todo-header">
         <span class="todo-date-title">${formattedDate}</span>
-        ${holiday ? `<span class="holiday-badge">${escapeHtml(holiday)}</span>` : ''}
+        <div class="todo-header-right">
+          ${holiday ? `<span class="holiday-badge">${escapeHtml(holiday)}</span>` : ''}
+          <button
+            type="button"
+            class="chip-btn scope-toggle ${activeScope === 'all' ? 'is-selected' : ''}"
+            data-action="toggle-scope"
+            title="${activeScope === 'all' ? 'Mostrando rotinas de todas as datas (clique para filtrar só este dia)' : 'Mostrando apenas este dia (clique para ver todas as datas)'}"
+          >
+            ${activeScope === 'all' ? 'Todas as datas' : 'Só este dia'}
+          </button>
+        </div>
       </div>
 
       <form class="quick-add" data-form="quick-add">

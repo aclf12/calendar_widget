@@ -30,24 +30,23 @@ export function mergeCollections(localList, remoteList, normalizer) {
 }
 
 export function createRepository(platform) {
-  let state = migrateState(null);
+  let state = { ...migrateState(null), ownerUserId: null };
   const listeners = new Set();
 
-  function notify() {
+  function notify(source = 'data') {
     for (const listener of listeners) {
-      listener(state);
+      listener(state, source);
     }
   }
 
-  async function persist() {
+  async function persist(source = 'data') {
     await platform.storage.set(STORAGE_KEY, state);
-    notify();
+    notify(source);
   }
 
   async function init() {
     let raw = await platform.storage.get(STORAGE_KEY);
 
-    // Se ainda não existe v2, tenta importar automaticamente dados antigos da v1
     if (!raw) {
       for (const legacyKey of LEGACY_KEYS) {
         const legacy = await platform.storage.get(legacyKey);
@@ -59,12 +58,16 @@ export function createRepository(platform) {
     }
 
     const needsMigration = !raw || raw.schemaVersion !== SCHEMA_VERSION;
-    state = migrateState(raw);
+    const rawOwnerUserId = raw?.ownerUserId ?? null;
+    state = {
+      ...migrateState(raw),
+      ownerUserId: rawOwnerUserId,
+    };
 
     if (needsMigration) {
-      await persist();
+      await persist('init');
     } else {
-      notify();
+      notify('init');
     }
 
     return state;
@@ -82,7 +85,7 @@ export function createRepository(platform) {
       return () => listeners.delete(listener);
     },
 
-    // --- Tarefas ---
+    // --- Tarefas (CRUD local) ---
     async saveTask(input) {
       const existing = input.id ? state.tasks.find((t) => t.id === input.id) : null;
       if (existing) {
@@ -97,6 +100,7 @@ export function createRepository(platform) {
                 input.focusAlert !== undefined
                   ? Boolean(input.focusAlert)
                   : Boolean(t.focusAlert),
+              pendingSync: true,
             };
           }),
         };
@@ -109,25 +113,40 @@ export function createRepository(platform) {
             {
               ...created,
               focusAlert: Boolean(input.focusAlert ?? created.focusAlert),
+              pendingSync: true,
             },
           ],
         };
       }
-      await persist();
+      await persist('data');
       return state.tasks;
     },
 
     async replaceTasks(nextTasks) {
-      state = { ...state, tasks: nextTasks };
-      await persist();
+      const prevById = new Map(state.tasks.map((t) => [t.id, t]));
+      state = {
+        ...state,
+        tasks: nextTasks.map((t) => {
+          const prev = prevById.get(t.id);
+          const changed =
+            !prev ||
+            prev.startTime !== t.startTime ||
+            prev.endTime !== t.endTime ||
+            prev.updatedAt !== t.updatedAt;
+          return changed ? { ...t, updatedAt: t.updatedAt || nowIso(), pendingSync: true } : t;
+        }),
+      };
+      await persist('data');
     },
 
     async deleteTask(taskId) {
       state = {
         ...state,
-        tasks: state.tasks.map((t) => (t.id === taskId ? softDeleteTask(t) : t)),
+        tasks: state.tasks.map((t) =>
+          t.id === taskId ? { ...softDeleteTask(t), pendingSync: true } : t
+        ),
       };
-      await persist();
+      await persist('data');
     },
 
     async toggleTaskCompleted(taskId, dateKey) {
@@ -139,13 +158,13 @@ export function createRepository(platform) {
           const completedDates = exists
             ? t.completedDates.filter((d) => d !== dateKey)
             : [...t.completedDates, dateKey];
-          return updateTask(t, { completedDates });
+          return { ...updateTask(t, { completedDates }), pendingSync: true };
         }),
       };
-      await persist();
+      await persist('data');
     },
 
-    // --- Categorias ---
+    // --- Categorias (CRUD local) ---
     async saveCategory(input) {
       const normalized = normalizeCategory({ ...input, updatedAt: nowIso(), pendingSync: true });
       const exists = state.categories.some((c) => c.id === normalized.id);
@@ -155,7 +174,7 @@ export function createRepository(platform) {
           ? state.categories.map((c) => (c.id === normalized.id ? normalized : c))
           : [...state.categories, normalized],
       };
-      await persist();
+      await persist('data');
     },
 
     async deleteCategory(categoryId) {
@@ -165,39 +184,98 @@ export function createRepository(platform) {
         categories: state.categories.map((c) =>
           c.id === categoryId ? { ...c, deletedAt: ts, updatedAt: ts, pendingSync: true } : c
         ),
+        // Remove o vínculo da categoria apagada nas tarefas para manter integridade local e no banco
+        tasks: state.tasks.map((t) =>
+          t.categoryId === categoryId
+            ? { ...t, categoryId: null, updatedAt: ts, pendingSync: true }
+            : t
+        ),
       };
-      await persist();
+      await persist('data');
     },
 
-    // --- Configurações ---
+    // --- Configurações (locais por dispositivo) ---
     async updateSettings(patch) {
       state = {
         ...state,
         settings: { ...state.settings, ...patch },
       };
-      await persist();
+      await persist('settings');
     },
 
-    // --- Ponte pronta para a Nuvem (final da Fase 1) ---
-    getPendingChanges() {
-      return {
-        tasks: state.tasks.filter((t) => t.pendingSync),
-        categories: state.categories.filter((c) => c.pendingSync),
-      };
-    },
-
-    async markSynced({ taskIds = [], categoryIds = [] } = {}) {
-      const tSet = new Set(taskIds);
-      const cSet = new Set(categoryIds);
+    // --- Isolamento entre contas ---
+    async setOwnerUserId(userId) {
       state = {
         ...state,
-        tasks: state.tasks.map((t) => (tSet.has(t.id) ? { ...t, pendingSync: false } : t)),
-        categories: state.categories.map((c) =>
-          cSet.has(c.id) ? { ...c, pendingSync: false } : c
-        ),
+        ownerUserId: userId ?? null,
+      };
+      await persist('sync');
+    },
+
+    async clearUserData() {
+      state = {
+        ...state,
+        tasks: [],
+        categories: [],
+        ownerUserId: null,
+        lastSyncedAt: null,
+      };
+      await persist('sync');
+    },
+
+    // --- Ponte com o SyncEngine (Supabase) ---
+    getPendingChanges() {
+      const tasks = state.tasks.filter((t) => t.pendingSync);
+      const categories = state.categories.filter((c) => c.pendingSync);
+      return {
+        tasks,
+        categories,
+        total: tasks.length + categories.length,
+      };
+    },
+
+    async markSynced({
+      taskIds = [],
+      categoryIds = [],
+      purgedTaskIds = [],
+      purgedCategoryIds = [],
+      ownerUserId,
+    } = {}) {
+      const tSet = new Set(taskIds);
+      const cSet = new Set(categoryIds);
+      const purgedTSet = new Set(purgedTaskIds);
+      const purgedCSet = new Set(purgedCategoryIds);
+
+      state = {
+        ...state,
+        ownerUserId: ownerUserId !== undefined ? ownerUserId : state.ownerUserId,
+        tasks: state.tasks
+          .filter((t) => !purgedTSet.has(t.id))
+          .map((t) => (tSet.has(t.id) ? { ...t, pendingSync: false } : t)),
+        categories: state.categories
+          .filter((c) => !purgedCSet.has(c.id))
+          .map((c) => (cSet.has(c.id) ? { ...c, pendingSync: false } : c)),
         lastSyncedAt: nowIso(),
       };
-      await persist();
+      await persist('sync');
+    },
+
+    async applySyncedState({ tasks = [], categories = [], ownerUserId } = {}) {
+      state = {
+        ...state,
+        ownerUserId: ownerUserId !== undefined ? ownerUserId : state.ownerUserId,
+        tasks: tasks
+          .filter((t) => !t.deletedAt)
+          .map((t) => ({
+            ...normalizeTask({ ...t, pendingSync: false }),
+            focusAlert: Boolean(t.focusAlert),
+          })),
+        categories: categories
+          .filter((c) => !c.deletedAt)
+          .map((c) => normalizeCategory({ ...c, pendingSync: false })),
+        lastSyncedAt: nowIso(),
+      };
+      await persist('sync');
     },
 
     async mergeRemote({ tasks = [], categories = [] } = {}) {
@@ -207,7 +285,7 @@ export function createRepository(platform) {
         categories: mergeCollections(state.categories, categories, normalizeCategory),
         lastSyncedAt: nowIso(),
       };
-      await persist();
+      await persist('sync');
     },
 
     // --- Backup manual (.json) ---
@@ -217,8 +295,14 @@ export function createRepository(platform) {
 
     async importBackup(jsonString) {
       const parsed = JSON.parse(jsonString);
-      state = migrateState(parsed);
-      await persist();
+      const migrated = migrateState(parsed);
+      state = {
+        ...migrated,
+        ownerUserId: state.ownerUserId ?? null,
+        tasks: migrated.tasks.map((t) => ({ ...t, pendingSync: true })),
+        categories: migrated.categories.map((c) => ({ ...c, pendingSync: true })),
+      };
+      await persist('data');
     },
   };
 }

@@ -1,4 +1,4 @@
-import { parseDateKey } from './calendar.js';
+import { formatDateKey, parseDateKey } from './calendar.js';
 
 export function generateId() {
   if (globalThis.crypto?.randomUUID) {
@@ -84,12 +84,30 @@ export function isTaskScheduledForDate(task, dateKey) {
     case 'custom':
       return Array.isArray(rec.daysOfWeek) && rec.daysOfWeek.includes(dow);
     case 'monthly': {
+      if (!task.date) return false;
       const origin = parseDateKey(task.date);
       return origin.getDate() === target.getDate();
     }
     default:
       return task.date === dateKey;
   }
+}
+
+export function getTaskActionDate(task, selectedDate) {
+  const recType = task.recurrence?.type ?? 'once';
+  if (recType === 'once') {
+    return task.date || selectedDate;
+  }
+  if (task.date && selectedDate < task.date) {
+    return task.date;
+  }
+  return selectedDate;
+}
+
+export function isTaskCompleted(task, selectedDate) {
+  const completed = Array.isArray(task.completedDates) ? task.completedDates : [];
+  const actionDate = getTaskActionDate(task, selectedDate);
+  return completed.includes(actionDate);
 }
 
 export function getTasksForDate(tasks, dateKey) {
@@ -103,6 +121,30 @@ export function getTasksForDate(tasks, dateKey) {
     });
 }
 
+// Retorna todas as tarefas ativas (atrasadas, hoje, futuras e recorrentes) em ordem cronológica
+export function getAllActiveTasks(tasks, todayKey = formatDateKey(new Date())) {
+  function getSortDate(task) {
+    const recType = task.recurrence?.type ?? 'once';
+    if (recType !== 'once') {
+      return task.date && task.date > todayKey ? task.date : todayKey;
+    }
+    return task.date || '9999-99-99';
+  }
+
+  return tasks
+    .filter((t) => !t.deletedAt)
+    .sort((a, b) => {
+      const dateCompare = getSortDate(a).localeCompare(getSortDate(b));
+      if (dateCompare !== 0) return dateCompare;
+
+      const aMin = timeToMinutes(a.startTime) ?? 9999;
+      const bMin = timeToMinutes(b.startTime) ?? 9999;
+      if (aMin !== bMin) return aMin - bMin;
+
+      return a.title.localeCompare(b.title);
+    });
+}
+
 // Estende uma rotina (+5/+10/+15 min) e empurra as próximas do dia se houver sobreposição
 export function extendTaskWithCascade(tasks, targetId, extraMinutes, dateKey) {
   const dayTasks = getTasksForDate(tasks, dateKey).filter(
@@ -110,7 +152,12 @@ export function extendTaskWithCascade(tasks, targetId, extraMinutes, dateKey) {
   );
 
   const idx = dayTasks.findIndex((t) => t.id === targetId);
-  if (idx === -1) return tasks;
+  if (idx === -1) {
+    const fallback = tasks.find((t) => t.id === targetId && !t.deletedAt);
+    if (!fallback || timeToMinutes(fallback.endTime) === null) return tasks;
+    const newEnd = minutesToTime(timeToMinutes(fallback.endTime) + extraMinutes);
+    return tasks.map((t) => (t.id === targetId ? updateTask(t, { endTime: newEnd }) : t));
+  }
 
   const updates = new Map();
   const target = dayTasks[idx];
