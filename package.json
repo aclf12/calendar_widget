@@ -1,7 +1,7 @@
 {
   "name": "widget_calendar",
   "version": "2.0.0-beta.1",
-  "description": "Widget de calendario e To-Do List para Windows",
+  "description": "Widget de calendario e To-Do List",
   "main": "electron/main.js",
   "scripts": {
     "start": "npm run build:ui && electron .",
