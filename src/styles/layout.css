@@ -86,3 +86,6 @@
     padding: 8px 10px;
   }
 }
+.app-shell.is-locked .topbar {
+  -webkit-app-region: no-drag;
+}

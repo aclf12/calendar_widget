@@ -1,44 +1,55 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Calendar Widget</title>
-    <link rel="stylesheet" href="./styles/tokens.css" />
-    <link rel="stylesheet" href="./styles/layout.css" />
-    <link rel="stylesheet" href="./styles/components.css" />
-  </head>
-  <body>
-    <div class="app-shell">
-      <header class="topbar">
-        <span class="topbar-title">Calendar Widget</span>
-        <div class="topbar-actions">
-          <button type="button" id="btn-toggle-theme" class="icon-btn" title="Alternar tema">◐</button>
-        </div>
-      </header>
 
-      <nav class="tabs" aria-label="Navegação principal">
-        <button type="button" class="tab-btn is-active" data-tab="agenda">Agenda</button>
-        <button type="button" class="tab-btn" data-tab="timer">Cronômetro</button>
-        <button type="button" class="tab-btn" data-tab="settings">Ajustes</button>
-      </nav>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calendar Widget</title>
+  <link rel="stylesheet" href="./styles/tokens.css" />
+  <link rel="stylesheet" href="./styles/layout.css" />
+  <link rel="stylesheet" href="./styles/components.css" />
+</head>
 
-      <main class="content">
-        <section id="tab-agenda">
-          <div id="calendar-root" class="panel"></div>
-          <div id="todo-root" class="panel" style="margin-top: 12px;"></div>
-        </section>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <span class="topbar-title">Calendar Widget</span>
+      <div class="topbar-actions">
+        <button type="button" id="btn-lock" class="icon-btn is-hidden" data-desktop-only
+          title="Bloquear posição">🔓</button>
+        <button type="button" id="btn-toggle-theme" class="icon-btn" title="Alternar tema">◐</button>
+        <button type="button" id="btn-minimize" class="icon-btn is-hidden" data-desktop-only
+          title="Minimizar para a bandeja">—</button>
+        <button type="button" id="btn-close" class="icon-btn danger is-hidden" data-desktop-only
+          title="Fechar">✕</button>
+      </div>
+    </header>
 
-        <section id="tab-timer" class="is-hidden">
-          <div id="timer-root" class="panel empty-state">Cronômetro entra na Parte B.</div>
-        </section>
+    <nav class="tabs" aria-label="Navegação principal">
+      <button type="button" class="tab-btn is-active" data-tab="agenda">Agenda</button>
+      <button type="button" class="tab-btn" data-tab="timer">Cronômetro</button>
+      <button type="button" class="tab-btn" data-tab="settings">Ajustes</button>
+    </nav>
 
-        <section id="tab-settings" class="is-hidden">
-          <div id="settings-root" class="panel empty-state">Ajustes e Categorias entram na Parte B.</div>
-        </section>
-      </main>
-    </div>
+    <main class="content">
+      <section id="tab-agenda">
+        <div id="calendar-root" class="panel"></div>
+        <div id="todo-root" class="panel" style="margin-top: 12px;"></div>
+      </section>
 
-    <script type="module" src="./app.js"></script>
-  </body>
+      <section id="tab-timer" class="is-hidden">
+        <div id="timer-root" class="panel"></div>
+      </section>
+
+      <section id="tab-settings" class="is-hidden">
+        <div id="settings-root" class="panel"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-root" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+
 </html>

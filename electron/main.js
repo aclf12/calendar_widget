@@ -272,7 +272,7 @@ function showAlertWindow(payload) {
   });
 
   alertWindow.setAlwaysOnTop(true, 'screen-saver');
-  alertWindow.loadFile(path.join(__dirname, '..', 'src', 'alert.html'));
+  alertWindow.loadFile(path.join(__dirname, '..', 'dist-web', 'alert.html'));
 
   alertWindow.webContents.once('did-finish-load', () => {
     if (alertWindow && !alertWindow.isDestroyed()) {
@@ -311,7 +311,7 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
+  mainWindow.loadFile(path.join(__dirname, '..', 'dist-web', 'index.html'));
 
   mainWindow.webContents.on('did-finish-load', () => {
     applySettings();

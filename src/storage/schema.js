@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = {
   opacity: 0.95,
   alwaysOnTop: false,
   clickThrough: false,
+  locked: false,
   autostart: false,
   showWeekNumbers: true,
   soundEnabled: true,

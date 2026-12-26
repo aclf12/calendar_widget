@@ -64,5 +64,12 @@ export function createWebPlatform() {
         }
       },
     },
+
+    // <--- Trecho novo do passo 2
+    events: {
+      onOpenSettings() {},
+      onSettingsUpdated() {},
+      onAlertResponse() {},
+    },
   };
 }

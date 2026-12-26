@@ -3,6 +3,13 @@ import { createWebPlatform } from './web.js';
 export function createElectronPlatform() {
   const api = globalThis.window?.widgetAPI ?? {};
   const fallback = createWebPlatform();
+  const lastSentSettings = {};
+
+  function sendSetting(key, value) {
+    if (lastSentSettings[key] === value) return;
+    lastSentSettings[key] = value;
+    api.updateSettings?.({ [key]: value });
+  }
 
   return {
     name: 'electron',
@@ -15,46 +22,81 @@ export function createElectronPlatform() {
 
     storage: {
       async get(key) {
-        if (typeof api.loadData === 'function') {
-          const data = await api.loadData(key);
-          if (data !== undefined && data !== null) return data;
+        const local = await fallback.storage.get(key);
+        if (local) return local;
+
+        // Primeira execução na v2: importa os arquivos da v1 salvos em disco pelo Electron
+        if (key === 'calendar_widget_state_v2' && typeof api.getTasks === 'function') {
+          try {
+            const [tasks, categories, settings] = await Promise.all([
+              api.getTasks?.(),
+              api.getCategories?.(),
+              api.getSettings?.(),
+            ]);
+
+            const hasLegacy =
+              (Array.isArray(tasks) && tasks.length > 0) ||
+              (Array.isArray(categories) && categories.length > 0) ||
+              (settings && Object.keys(settings).length > 0);
+
+            if (hasLegacy) {
+              return {
+                tasks: Array.isArray(tasks) ? tasks : [],
+                categories: Array.isArray(categories) ? categories : [],
+                settings: settings ?? {},
+              };
+            }
+          } catch {
+            // Segue com estado inicial se ainda não houver arquivos v1
+          }
         }
-        return fallback.storage.get(key);
+
+        return null;
       },
+
       async set(key, value) {
-        if (typeof api.saveData === 'function') {
-          await api.saveData(key, value);
-          return;
-        }
         await fallback.storage.set(key, value);
-      },
-      async remove(key) {
-        if (typeof api.removeData === 'function') {
-          await api.removeData(key);
-          return;
+
+        if (key === 'calendar_widget_state_v2' && value) {
+          try {
+            if (Array.isArray(value.tasks)) await api.saveTasks?.(value.tasks);
+            if (Array.isArray(value.categories)) await api.saveCategories?.(value.categories);
+          } catch {
+            // Mantém o estado salvo localmente mesmo se a escrita em disco falhar
+          }
         }
+      },
+
+      async remove(key) {
         await fallback.storage.remove(key);
       },
     },
 
     window: {
+      setLocked(enabled) {
+        sendSetting('locked', enabled);
+      },
+      setLocked() { },
       setAlwaysOnTop(enabled) {
-        api.setAlwaysOnTop?.(enabled);
+        sendSetting('alwaysOnTop', enabled);
       },
       setClickThrough(enabled) {
-        api.setClickThrough?.(enabled);
+        sendSetting('clickThrough', enabled);
       },
       setOpacity(value) {
-        api.setOpacity?.(value);
+        sendSetting('opacity', value);
       },
       setAutostart(enabled) {
-        api.setAutostart?.(enabled);
+        sendSetting('autostart', enabled);
       },
       hide() {
-        api.hideWindow?.();
+        api.hide?.();
       },
       quit() {
-        api.quitApp?.();
+        api.quit?.();
+      },
+      openDataFolder() {
+        api.openDataFolder?.();
       },
     },
 
@@ -65,6 +107,23 @@ export function createElectronPlatform() {
           return;
         }
         await fallback.notifications.show(payload);
+      },
+    },
+
+    events: {
+      onOpenSettings(callback) {
+        api.onOpenSettings?.(callback);
+      },
+      onSettingsUpdated(callback) {
+        api.onSettingsUpdated?.((data) => {
+          if (data && typeof data === 'object') {
+            Object.assign(lastSentSettings, data);
+          }
+          callback(data);
+        });
+      },
+      onAlertResponse(callback) {
+        api.onAlertResponse?.(callback);
       },
     },
   };
