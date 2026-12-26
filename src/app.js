@@ -23,6 +23,7 @@ async function bootstrap() {
 
   function applyPlatformSettings(settings) {
     document.documentElement.dataset.theme = settings.theme;
+
     const isLocked = Boolean(settings.locked);
     document.querySelector('.app-shell')?.classList.toggle('is-locked', isLocked);
 
@@ -38,7 +39,6 @@ async function bootstrap() {
     platform.window.setAlwaysOnTop(settings.alwaysOnTop);
     platform.window.setClickThrough(settings.clickThrough);
     platform.window.setLocked(isLocked);
-
     if (platform.capabilities.supportsAutostart) {
       platform.window.setAutostart(settings.autostart);
     }
@@ -54,6 +54,7 @@ async function bootstrap() {
     platform,
     getState: () => repo.getState(),
     onExtendTask: handleExtendTask,
+    onCompleteTask: (id, dateKey) => repo.toggleTaskCompleted(id, dateKey),
   });
 
   const tabButtons = document.querySelectorAll('[data-tab]');
@@ -85,13 +86,18 @@ async function bootstrap() {
   const todoView = createTodoView(document.getElementById('todo-root'), {
     onAddTask: (input) => repo.saveTask(input),
     onToggleTask: (id, dateKey) => repo.toggleTaskCompleted(id, dateKey),
+    onToggleFocus: (id) => {
+      const task = repo.getState().tasks.find((t) => t.id === id);
+      if (!task) return;
+      repo.saveTask({ ...task, focusAlert: !task.focusAlert });
+    },
     onExtendTask: handleExtendTask,
     onDeleteTask: (id) => repo.deleteTask(id),
   });
 
   const timerView = createTimerView(document.getElementById('timer-root'), {
     onFinishPhase({ phase }) {
-      alertMonitor.triggerAlert({
+      alertMonitor.notify({
         title: phase === 'focus' ? 'Bloco de foco concluído!' : 'Pausa finalizada!',
         body: phase === 'focus' ? 'Hora de descansar um pouco.' : 'Pronto para voltar ao foco.',
       });
@@ -127,16 +133,21 @@ async function bootstrap() {
     repo.updateSettings({ theme: current === 'dark' ? 'light' : 'dark' });
   });
 
+  document.getElementById('btn-toggle-calendar')?.addEventListener('click', () => {
+    const current = Boolean(repo.getState().settings.calendarHidden);
+    repo.updateSettings({ calendarHidden: !current });
+  });
+
   if (platform.capabilities.supportsWindowControls) {
     document.querySelectorAll('[data-desktop-only]').forEach((el) => {
       el.classList.remove('is-hidden');
     });
-    
+
     document.getElementById('btn-lock')?.addEventListener('click', () => {
       const current = Boolean(repo.getState().settings.locked);
       repo.updateSettings({ locked: !current });
     });
-    
+
     document.getElementById('btn-minimize')?.addEventListener('click', () => {
       platform.window.hide();
     });
@@ -160,6 +171,14 @@ async function bootstrap() {
   function render() {
     const state = repo.getState();
     applyPlatformSettings(state.settings);
+
+    const calendarHidden = Boolean(state.settings.calendarHidden);
+    document.getElementById('calendar-root')?.classList.toggle('is-hidden', calendarHidden);
+
+    const toggleCalBtn = document.getElementById('btn-toggle-calendar');
+    if (toggleCalBtn) {
+      toggleCalBtn.textContent = calendarHidden ? '▸ Mostrar calendário' : '▾ Ocultar calendário';
+    }
 
     tabButtons.forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.tab === uiState.activeTab);

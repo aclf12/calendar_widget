@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   autostart: false,
   showWeekNumbers: true,
   soundEnabled: true,
+  calendarHidden: false,
 };
 
 export const DEFAULT_CATEGORIES = [
@@ -51,6 +52,7 @@ export function normalizeTask(task) {
     date: task.date ?? ts.slice(0, 10),
     startTime: task.startTime ?? '',
     endTime: task.endTime ?? '',
+    focusAlert: Boolean(task.focusAlert),
     recurrence,
     completedDates: Array.isArray(task.completedDates) ? [...new Set(task.completedDates)] : [],
     focusSeconds: Number(task.focusSeconds ?? 0),

@@ -13,7 +13,10 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <span class="topbar-title">Calendar Widget</span>
+      <div class="topbar-brand">
+        <img src="../assets/icon.png" alt="" class="topbar-icon" />
+        <span class="topbar-title">Calendar Widget</span>
+      </div>
       <div class="topbar-actions">
         <button type="button" id="btn-lock" class="icon-btn is-hidden" data-desktop-only
           title="Bloquear posição">🔓</button>
@@ -33,6 +36,9 @@
 
     <main class="content">
       <section id="tab-agenda">
+        <button type="button" id="btn-toggle-calendar" class="calendar-toggle-btn">
+          ▾ Ocultar calendário
+        </button>
         <div id="calendar-root" class="panel"></div>
         <div id="todo-root" class="panel" style="margin-top: 12px;"></div>
       </section>

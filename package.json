@@ -1,6 +1,6 @@
 {
   "name": "widget_calendar",
-  "version": "1.0.0",
+  "version": "2.0.0-beta.1",
   "description": "Widget de calendario e To-Do List para Windows",
   "main": "electron/main.js",
   "scripts": {
@@ -32,6 +32,14 @@
       ],
       "icon": "assets/icon.png"
     },
+    "linux": {
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "icon": "assets/icon.png",
+      "category": "Utility"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
@@ -40,7 +48,7 @@
     }
   },
   "keywords": [],
-  "author": "SSBob",
+  "author": "SSBob <anacarolinalucasferreira@gmail.com>",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {

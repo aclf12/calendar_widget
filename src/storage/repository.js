@@ -84,16 +84,33 @@ export function createRepository(platform) {
 
     // --- Tarefas ---
     async saveTask(input) {
-      const existing = state.tasks.find((t) => t.id === input.id);
+      const existing = input.id ? state.tasks.find((t) => t.id === input.id) : null;
       if (existing) {
         state = {
           ...state,
-          tasks: state.tasks.map((t) => (t.id === existing.id ? updateTask(t, input) : t)),
+          tasks: state.tasks.map((t) => {
+            if (t.id !== existing.id) return t;
+            const updated = updateTask(t, input);
+            return {
+              ...updated,
+              focusAlert:
+                input.focusAlert !== undefined
+                  ? Boolean(input.focusAlert)
+                  : Boolean(t.focusAlert),
+            };
+          }),
         };
       } else {
+        const created = createTask(input);
         state = {
           ...state,
-          tasks: [...state.tasks, createTask(input)],
+          tasks: [
+            ...state.tasks,
+            {
+              ...created,
+              focusAlert: Boolean(input.focusAlert ?? created.focusAlert),
+            },
+          ],
         };
       }
       await persist();

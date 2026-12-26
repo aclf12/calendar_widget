@@ -35,9 +35,11 @@ function formatRecurrenceLabel(rec) {
 
 export function createTodoView(
   container,
-  { onAddTask, onToggleTask, onExtendTask, onDeleteTask }
+  { onAddTask, onToggleTask, onToggleFocus, onExtendTask, onDeleteTask }
 ) {
   let activeDate = '';
+  let activeFilter = 'all'; // 'all' | 'pending' | 'completed'
+  let lastProps = null;
 
   container.addEventListener('change', (e) => {
     if (!e.target.matches('[name="recurrence"]')) return;
@@ -59,7 +61,6 @@ export function createTodoView(
     const recType = String(fd.get('recurrence') ?? 'once');
     let daysOfWeek = fd.getAll('daysOfWeek').map(Number);
 
-    // Se escolheu "Personalizado" sem marcar nenhum dia, usa o dia da semana da data ativa
     if (recType === 'custom' && daysOfWeek.length === 0) {
       daysOfWeek = [parseDateKey(activeDate).getDay()];
     }
@@ -70,6 +71,7 @@ export function createTodoView(
       startTime: String(fd.get('startTime') ?? ''),
       endTime: String(fd.get('endTime') ?? ''),
       categoryId: String(fd.get('categoryId') ?? '') || null,
+      focusAlert: fd.get('focusAlert') === 'on',
       recurrence: {
         type: recType,
         daysOfWeek: recType === 'custom' ? daysOfWeek : [],
@@ -84,9 +86,14 @@ export function createTodoView(
     const el = e.target.closest('[data-action]');
     if (!el) return;
 
-    const { action, id, minutes } = el.dataset;
-    if (action === 'toggle-task' && id) {
+    const { action, id, minutes, filter } = el.dataset;
+    if (action === 'set-filter' && filter) {
+      activeFilter = filter;
+      if (lastProps) render(lastProps);
+    } else if (action === 'toggle-task' && id) {
       onToggleTask(id, activeDate);
+    } else if (action === 'toggle-focus' && id) {
+      onToggleFocus?.(id);
     } else if (action === 'extend-task' && id) {
       onExtendTask(id, Number(minutes), activeDate);
     } else if (action === 'delete-task' && id) {
@@ -94,13 +101,36 @@ export function createTodoView(
     }
   });
 
-  function render({ selectedDate, tasks, categories }) {
+  function render(props) {
+    lastProps = props;
+    const { selectedDate, tasks, categories } = props;
     activeDate = selectedDate;
+
     const activeCategories = categories.filter((c) => !c.deletedAt);
     const categoryMap = new Map(activeCategories.map((c) => [c.id, c]));
     const dayTasks = getTasksForDate(tasks, selectedDate);
     const holiday = getHolidayName(selectedDate);
     const formattedDate = fullDateFormatter.format(parseDateKey(selectedDate));
+
+    const totalCount = dayTasks.length;
+    const completedCount = dayTasks.filter((t) => t.completedDates.includes(selectedDate)).length;
+    const pendingCount = totalCount - completedCount;
+
+    const filteredTasks = dayTasks.filter((task) => {
+      const done = task.completedDates.includes(selectedDate);
+      if (activeFilter === 'pending') return !done;
+      if (activeFilter === 'completed') return done;
+      return true;
+    });
+
+    const emptyMessage =
+      totalCount === 0
+        ? 'Nenhuma rotina para este dia.'
+        : activeFilter === 'pending'
+          ? 'Todas as rotinas deste dia foram concluídas!'
+          : activeFilter === 'completed'
+            ? 'Nenhuma rotina concluída neste dia.'
+            : 'Nenhuma rotina para este dia.';
 
     const categoryOptions = activeCategories
       .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
@@ -116,9 +146,9 @@ export function createTodoView(
     ).join('');
 
     const listHtml =
-      dayTasks.length === 0
-        ? `<div class="empty-state">Nenhuma rotina para este dia.</div>`
-        : dayTasks
+      filteredTasks.length === 0
+        ? `<div class="empty-state">${emptyMessage}</div>`
+        : filteredTasks
             .map((task) => {
               const done = task.completedDates.includes(selectedDate);
               const cat = categoryMap.get(task.categoryId);
@@ -126,8 +156,14 @@ export function createTodoView(
               const hasTime = task.startTime && task.endTime;
               const timeLabel = hasTime
                 ? `${task.startTime} - ${task.endTime}`
-                : task.startTime || '';
+                : task.startTime || task.endTime || '';
               const recLabel = formatRecurrenceLabel(task.recurrence);
+              const focusActive = Boolean(task.focusAlert);
+              const focusTitle = task.endTime
+                ? focusActive
+                  ? `Alerta ativo para ${task.endTime} (clique para desativar)`
+                  : `Ativar alerta de término às ${task.endTime}`
+                : 'Defina um horário de fim para disparar o alerta';
 
               return `
                 <article class="task-card ${done ? 'is-done' : ''}" style="border-left-color:${borderColor}">
@@ -144,6 +180,15 @@ export function createTodoView(
                   ${recLabel ? `<div class="task-meta"><span class="task-rec-badge">↻ ${escapeHtml(recLabel)}</span></div>` : ''}
                   <div class="task-actions">
                     <div class="cascade-group">
+                      <button
+                        type="button"
+                        class="chip-btn ${focusActive ? 'is-selected' : ''}"
+                        data-action="toggle-focus"
+                        data-id="${escapeHtml(task.id)}"
+                        title="${escapeHtml(focusTitle)}"
+                      >
+                        ${focusActive ? '🎯 Foco ativo' : '🎯 Foco'}
+                      </button>
                       ${
                         hasTime
                           ? `
@@ -172,8 +217,8 @@ export function createTodoView(
         <button type="submit" class="btn-primary">+</button>
 
         <div class="quick-add-row">
-          <input class="input" type="time" name="startTime" aria-label="Início" />
-          <input class="input" type="time" name="endTime" aria-label="Fim" />
+          <input class="input" type="time" name="startTime" aria-label="Início" title="Horário de início" />
+          <input class="input" type="time" name="endTime" aria-label="Fim" title="Horário de fim" />
           <select class="input" name="categoryId" aria-label="Categoria">
             <option value="">Sem categoria</option>
             ${categoryOptions}
@@ -187,10 +232,27 @@ export function createTodoView(
           </select>
         </div>
 
+        <label class="focus-toggle">
+          <input type="checkbox" name="focusAlert" />
+          <span>🎯 Foco — avisar quando o horário terminar</span>
+        </label>
+
         <div class="weekday-picker is-hidden" data-days-picker>
           ${weekdayCheckboxes}
         </div>
       </form>
+
+      <div class="task-filters" role="tablist" aria-label="Filtrar rotinas">
+        <button type="button" class="filter-tab ${activeFilter === 'all' ? 'is-active' : ''}" data-action="set-filter" data-filter="all">
+          Todas <span class="filter-count">${totalCount}</span>
+        </button>
+        <button type="button" class="filter-tab ${activeFilter === 'pending' ? 'is-active' : ''}" data-action="set-filter" data-filter="pending">
+          Pendentes <span class="filter-count">${pendingCount}</span>
+        </button>
+        <button type="button" class="filter-tab ${activeFilter === 'completed' ? 'is-active' : ''}" data-action="set-filter" data-filter="completed">
+          Concluídas <span class="filter-count">${completedCount}</span>
+        </button>
+      </div>
 
       <div class="task-list">${listHtml}</div>
     `;

@@ -198,5 +198,20 @@ export function createTimerView(container, { onFinishPhase, onLogFocus }) {
     `;
   }
 
-  return { render };
+  function focusTask(taskId, { autoStart = true } = {}) {
+    if (taskId && timerState.linkedTaskId === taskId && timerState.running) {
+      render(lastContext);
+      return;
+    }
+    stopTicker();
+    timerState = createTimerState(timerState.mode, customMinutes);
+    timerState.linkedTaskId = taskId || null;
+    if (autoStart) {
+      timerState = startTimer(timerState);
+      startTicker();
+    }
+    render(lastContext);
+  }
+
+  return { render, focusTask };
 }
