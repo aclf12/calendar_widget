@@ -2,7 +2,7 @@
   "name": "widget_calendar",
   "version": "1.0.0",
   "description": "Widget de calendario e To-Do List para Windows",
-  "main": "main.js",
+  "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win"
@@ -14,14 +14,10 @@
       "output": "dist"
     },
     "files": [
-      "main.js",
-      "preload.js",
-      "renderer.js",
-      "index.html",
-      "alert.html",
-      "style.css",
-      "package.json",
-      "assets/icon.png"
+      "electron/**/*",
+      "src/**/*",
+      "assets/icon.png",
+      "package.json"
     ],
     "win": {
       "target": [

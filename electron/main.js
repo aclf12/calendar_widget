@@ -95,7 +95,7 @@ function getSystemTheme() {
 
 // Carrega o ícone personalizado de assets/icon.png (funciona no npm start e no .exe instalado)
 function loadAppIcon(size = null) {
-  const iconPath = path.join(__dirname, 'assets', 'icon.png');
+  const iconPath = path.join(__dirname, '..', 'assets', 'icon.png');
   try {
     const img = nativeImage.createFromBuffer(fs.readFileSync(iconPath));
     if (!img.isEmpty()) {
@@ -272,7 +272,7 @@ function showAlertWindow(payload) {
   });
 
   alertWindow.setAlwaysOnTop(true, 'screen-saver');
-  alertWindow.loadFile('alert.html');
+  alertWindow.loadFile(path.join(__dirname, '..', 'src', 'alert.html'));
 
   alertWindow.webContents.once('did-finish-load', () => {
     if (alertWindow && !alertWindow.isDestroyed()) {
@@ -311,7 +311,7 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadFile('index.html');
+  mainWindow.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
 
   mainWindow.webContents.on('did-finish-load', () => {
     applySettings();
@@ -329,7 +329,9 @@ function createWindow() {
     }
   });
 }
-
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-transparent-visuals');
+}
 app.whenReady().then(() => {
   createWindow();
   createTray();
