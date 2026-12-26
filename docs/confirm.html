@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calendar Widget — Confirmação de Conta</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1117;
+      --surface: #181b24;
+      --border: #2a2f3d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top, #1e2235 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      padding: 32px 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .badge {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: var(--success);
+    }
+
+    .badge.is-error {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: var(--danger);
+    }
+
+    .brand {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    p {
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: var(--muted);
+      margin-bottom: 22px;
+    }
+
+    .steps {
+      text-align: left;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .steps strong {
+      color: var(--text);
+    }
+
+    .footer {
+      margin-top: 20px;
+      font-size: 0.76rem;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div id="badge" class="badge">✓</div>
+    <div class="brand">Calendar Widget</div>
+    <h1 id="title">E-mail confirmado!</h1>
+    <p id="message">
+      Sua conta foi ativada com sucesso. Agora suas rotinas e categorias já podem ser sincronizadas na nuvem.
+    </p>
+    <div id="steps" class="steps">
+      <strong>Próximo passo:</strong><br />
+      1. Pode fechar esta aba.<br />
+      2. Abra o <strong>Calendar Widget</strong> no computador.<br />
+      3. Vá em <strong>Ajustes → Conta e Nuvem</strong> e clique em <strong>Entrar</strong>.
+    </div>
+    <div class="footer">Calendar Widget • Sincronização local-first</div>
+  </main>
+
+  <script>
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const queryParams = new URLSearchParams(window.location.search);
+    const error = hashParams.get('error') || queryParams.get('error');
+    const errorCode = hashParams.get('error_code') || queryParams.get('error_code');
+
+    if (error) {
+      const badge = document.getElementById('badge');
+      const title = document.getElementById('title');
+      const message = document.getElementById('message');
+      const steps = document.getElementById('steps');
+
+      badge.textContent = '!';
+      badge.classList.add('is-error');
+      title.textContent =
+        errorCode === 'otp_expired' ? 'Link expirado' : 'Não foi possível confirmar';
+      message.textContent =
+        'Este link de confirmação já foi utilizado ou expirou. Tente entrar no aplicativo ou solicite um novo cadastro.';
+      steps.innerHTML =
+        '<strong>O que fazer:</strong><br />Volte ao <strong>Calendar Widget</strong> em <strong>Ajustes → Conta e Nuvem</strong> e tente fazer login. Se ainda não estiver confirmado, cadastre-se novamente para gerar um novo link.';
+    }
+
+    // Limpa tokens da barra de endereço após carregar a página
+    if (window.location.hash || window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  </script>
+</body>
+</html>
