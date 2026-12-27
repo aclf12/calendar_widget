@@ -1,4 +1,10 @@
-import { createTask, updateTask, softDeleteTask, nowIso } from '../core/tasks.js';
+import {
+  createTask,
+  updateTask,
+  softDeleteTask,
+  nowIso,
+  normalizePriority,
+} from '../core/tasks.js';
 import {
   SCHEMA_VERSION,
   migrateState,
@@ -9,7 +15,6 @@ import {
 const STORAGE_KEY = 'calendar_widget_state_v2';
 const LEGACY_KEYS = ['calendar_widget_data', 'calendarWidgetData'];
 
-// Resolve conflitos entre dispositivos mantendo sempre a edição mais recente (updatedAt)
 export function mergeCollections(localList, remoteList, normalizer) {
   const byId = new Map();
 
@@ -59,8 +64,17 @@ export function createRepository(platform) {
 
     const needsMigration = !raw || raw.schemaVersion !== SCHEMA_VERSION;
     const rawOwnerUserId = raw?.ownerUserId ?? null;
+    const migrated = migrateState(raw);
+    const rawPriorityById = new Map(
+      Array.isArray(raw?.tasks) ? raw.tasks.map((t) => [t.id, t.priority]) : []
+    );
+
     state = {
-      ...migrateState(raw),
+      ...migrated,
+      tasks: migrated.tasks.map((t) => ({
+        ...t,
+        priority: normalizePriority(t.priority ?? rawPriorityById.get(t.id)),
+      })),
       ownerUserId: rawOwnerUserId,
     };
 
@@ -96,6 +110,7 @@ export function createRepository(platform) {
             const updated = updateTask(t, input);
             return {
               ...updated,
+              priority: normalizePriority(input.priority ?? t.priority),
               focusAlert:
                 input.focusAlert !== undefined
                   ? Boolean(input.focusAlert)
@@ -112,6 +127,7 @@ export function createRepository(platform) {
             ...state.tasks,
             {
               ...created,
+              priority: normalizePriority(input.priority ?? created.priority),
               focusAlert: Boolean(input.focusAlert ?? created.focusAlert),
               pendingSync: true,
             },
@@ -164,7 +180,7 @@ export function createRepository(platform) {
       await persist('data');
     },
 
-    // --- Categorias (CRUD local) ---
+    // --- Categorias (CRUD local: criar e editar) ---
     async saveCategory(input) {
       const normalized = normalizeCategory({ ...input, updatedAt: nowIso(), pendingSync: true });
       const exists = state.categories.some((c) => c.id === normalized.id);
@@ -184,7 +200,6 @@ export function createRepository(platform) {
         categories: state.categories.map((c) =>
           c.id === categoryId ? { ...c, deletedAt: ts, updatedAt: ts, pendingSync: true } : c
         ),
-        // Remove o vínculo da categoria apagada nas tarefas para manter integridade local e no banco
         tasks: state.tasks.map((t) =>
           t.categoryId === categoryId
             ? { ...t, categoryId: null, updatedAt: ts, pendingSync: true }
@@ -268,6 +283,7 @@ export function createRepository(platform) {
           .filter((t) => !t.deletedAt)
           .map((t) => ({
             ...normalizeTask({ ...t, pendingSync: false }),
+            priority: normalizePriority(t.priority),
             focusAlert: Boolean(t.focusAlert),
           })),
         categories: categories
@@ -281,7 +297,10 @@ export function createRepository(platform) {
     async mergeRemote({ tasks = [], categories = [] } = {}) {
       state = {
         ...state,
-        tasks: mergeCollections(state.tasks, tasks, normalizeTask),
+        tasks: mergeCollections(state.tasks, tasks, (t) => ({
+          ...normalizeTask(t),
+          priority: normalizePriority(t.priority),
+        })),
         categories: mergeCollections(state.categories, categories, normalizeCategory),
         lastSyncedAt: nowIso(),
       };
@@ -296,10 +315,17 @@ export function createRepository(platform) {
     async importBackup(jsonString) {
       const parsed = JSON.parse(jsonString);
       const migrated = migrateState(parsed);
+      const parsedPriorityById = new Map(
+        Array.isArray(parsed?.tasks) ? parsed.tasks.map((t) => [t.id, t.priority]) : []
+      );
       state = {
         ...migrated,
         ownerUserId: state.ownerUserId ?? null,
-        tasks: migrated.tasks.map((t) => ({ ...t, pendingSync: true })),
+        tasks: migrated.tasks.map((t) => ({
+          ...t,
+          priority: normalizePriority(t.priority ?? parsedPriorityById.get(t.id)),
+          pendingSync: true,
+        })),
         categories: migrated.categories.map((c) => ({ ...c, pendingSync: true })),
       };
       await persist('data');

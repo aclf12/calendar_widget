@@ -240,6 +240,7 @@ input:focus {
 }
 
 .cal-title,
+.cal-month-label,
 .calendar-title {
   font-size: 0.92rem;
   font-weight: 700;
@@ -263,13 +264,15 @@ input:focus {
 .cal-grid,
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 3px;
 }
 
 .cal-grid.has-weeks,
-.calendar-grid.has-weeks {
-  grid-template-columns: 22px repeat(7, 1fr);
+.cal-grid.with-weeks,
+.calendar-grid.has-weeks,
+.calendar-grid.with-weeks {
+  grid-template-columns: 22px repeat(7, minmax(0, 1fr));
 }
 
 .cal-weekday,
@@ -339,12 +342,16 @@ input:focus {
 }
 
 .cal-day.is-holiday,
-.calendar-day.is-holiday {
+.cal-day.has-holiday,
+.calendar-day.is-holiday,
+.calendar-day.has-holiday {
   color: var(--danger);
 }
 
 .cal-day.is-selected.is-holiday,
-.calendar-day.is-selected.is-holiday {
+.cal-day.is-selected.has-holiday,
+.calendar-day.is-selected.is-holiday,
+.calendar-day.is-selected.has-holiday {
   color: #ffffff;
 }
 
@@ -1241,4 +1248,95 @@ input:focus {
   color: #22c55e;
   border-color: rgba(34, 197, 94, 0.35);
   background: rgba(34, 197, 94, 0.1);
+}
+/* ===== Prioridade, Edição de Tarefas e Edição de Categorias ===== */
+.task-priority-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 1px solid var(--border);
+}
+
+.task-priority-badge.is-high {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.task-priority-badge.is-medium {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.task-priority-badge.is-low {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.task-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.task-manage-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.task-card.is-editing {
+  padding: 10px;
+}
+
+.task-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.task-edit-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.task-edit-actions > button {
+  flex: 1 1 0;
+}
+
+.cat-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+#settings-root form.cat-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+#settings-root form.cat-edit-form .input {
+  flex: 1 1 auto;
+  min-width: 0;
 }

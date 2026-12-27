@@ -60,6 +60,7 @@ export function normalizeTask(task) {
     updatedAt: task.updatedAt ?? ts,
     deletedAt: task.deletedAt ?? null,
     pendingSync: task.pendingSync ?? true,
+    priority: ['low', 'medium', 'high'].includes(task?.priority) ? task.priority : 'medium',
   };
 }
 

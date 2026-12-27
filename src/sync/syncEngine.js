@@ -14,6 +14,10 @@ function toIso(value) {
   return Number.isNaN(parsed) ? new Date().toISOString() : new Date(parsed).toISOString();
 }
 
+function normalizePriority(value) {
+  return value === 'high' || value === 'medium' || value === 'low' ? value : 'medium';
+}
+
 function categoryToRemote(cat, userId) {
   return {
     user_id: userId,
@@ -44,6 +48,7 @@ function taskToRemote(task, userId) {
     start_time: task.startTime ?? '',
     end_time: task.endTime ?? '',
     category_id: task.categoryId ?? null,
+    priority: normalizePriority(task.priority),
     completed_dates: Array.isArray(task.completedDates) ? task.completedDates : [],
     recurrence: task.recurrence ?? { type: 'once', daysOfWeek: [] },
     focus_alert: Boolean(task.focusAlert),
@@ -61,6 +66,7 @@ function taskFromRemote(row) {
     startTime: row.start_time ?? '',
     endTime: row.end_time ?? '',
     categoryId: row.category_id ?? null,
+    priority: normalizePriority(row.priority),
     completedDates: Array.isArray(row.completed_dates) ? row.completed_dates : [],
     recurrence: row.recurrence ?? { type: 'once', daysOfWeek: [] },
     focusAlert: Boolean(row.focus_alert),
@@ -123,7 +129,6 @@ function mergeCollections(localItems, remoteItems) {
   return { merged, toPush, toDelete, localChanged };
 }
 
-// Desvincula tarefas no banco antes de apagar as categorias fisicamente
 async function deleteCategoriesRemote(userId, categoryIds) {
   if (!categoryIds.length) return;
 
@@ -152,7 +157,7 @@ export function createSyncEngine({
   let isSyncing = false;
   let status = {
     configured: isCloudConfigured(),
-    state: 'idle', // 'idle' | 'syncing' | 'synced' | 'error' | 'offline'
+    state: 'idle',
     lastSyncedAt: null,
     error: null,
   };
@@ -189,7 +194,6 @@ export function createSyncEngine({
     return user;
   }
 
-  // 1. MESCLAR (Bidirecional com exclusão real de tarefas e categorias na nuvem)
   async function syncNow() {
     const user = await requireReadyUser();
     if (!user) return null;
@@ -277,7 +281,6 @@ export function createSyncEngine({
     }
   }
 
-  // 2. ENVIAR PARA NUVEM (Push explícito: envia ativos e apaga excluídos na nuvem)
   async function pushToCloud() {
     const user = await requireReadyUser();
     if (!user) return null;
@@ -305,7 +308,6 @@ export function createSyncEngine({
         if (error) throw error;
       }
 
-      // Remove também registros legados com soft-delete na nuvem
       await supabase.from('tasks').delete().eq('user_id', user.id).not('deleted_at', 'is', null);
 
       const { data: legacyDeletedCats } = await supabase
@@ -367,7 +369,6 @@ export function createSyncEngine({
     }
   }
 
-  // 3. BAIXAR DA NUVEM (Pull explícito: substitui o local pelos dados da conta na nuvem)
   async function pullFromCloud() {
     const user = await requireReadyUser();
     if (!user) return null;

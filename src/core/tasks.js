@@ -1,5 +1,15 @@
 import { formatDateKey, parseDateKey } from './calendar.js';
 
+export const PRIORITY_WEIGHT = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
+
+export function normalizePriority(value) {
+  return value === 'high' || value === 'medium' || value === 'low' ? value : 'medium';
+}
+
 export function generateId() {
   if (globalThis.crypto?.randomUUID) {
     return globalThis.crypto.randomUUID();
@@ -34,6 +44,7 @@ export function createTask(input) {
     id: input.id ?? generateId(),
     title: (input.title ?? '').trim(),
     categoryId: input.categoryId ?? null,
+    priority: normalizePriority(input.priority),
     date: input.date, // YYYY-MM-DD (data inicial)
     startTime: input.startTime ?? '',
     endTime: input.endTime ?? '',
@@ -51,6 +62,7 @@ export function updateTask(task, patch) {
   return {
     ...task,
     ...patch,
+    priority: normalizePriority(patch.priority ?? task.priority),
     updatedAt: nowIso(),
     pendingSync: true,
   };
@@ -117,6 +129,11 @@ export function getTasksForDate(tasks, dateKey) {
       const aMin = timeToMinutes(a.startTime) ?? 9999;
       const bMin = timeToMinutes(b.startTime) ?? 9999;
       if (aMin !== bMin) return aMin - bMin;
+
+      const aPri = PRIORITY_WEIGHT[normalizePriority(a.priority)];
+      const bPri = PRIORITY_WEIGHT[normalizePriority(b.priority)];
+      if (aPri !== bPri) return aPri - bPri;
+
       return a.title.localeCompare(b.title);
     });
 }
@@ -140,6 +157,10 @@ export function getAllActiveTasks(tasks, todayKey = formatDateKey(new Date())) {
       const aMin = timeToMinutes(a.startTime) ?? 9999;
       const bMin = timeToMinutes(b.startTime) ?? 9999;
       if (aMin !== bMin) return aMin - bMin;
+
+      const aPri = PRIORITY_WEIGHT[normalizePriority(a.priority)];
+      const bPri = PRIORITY_WEIGHT[normalizePriority(b.priority)];
+      if (aPri !== bPri) return aPri - bPri;
 
       return a.title.localeCompare(b.title);
     });

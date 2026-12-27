@@ -65,6 +65,7 @@ export function createSettingsView(
   let draftEmail = '';
   let confirmingDelete = false;
   let confirmingPull = false;
+  let editingCategoryId = null;
   let lastRenderProps = null;
 
   container.addEventListener('input', (e) => {
@@ -117,6 +118,20 @@ export function createSettingsView(
 
       onSaveCategory({ name, color });
       categoryForm.reset();
+      return;
+    }
+
+    const editCatForm = e.target.closest('[data-form="edit-category"]');
+    if (editCatForm) {
+      e.preventDefault();
+      const id = editCatForm.dataset.id;
+      const fd = new FormData(editCatForm);
+      const name = String(fd.get('name') ?? '').trim();
+      const color = String(fd.get('color') ?? '#6366f1');
+      if (!id || !name) return;
+
+      editingCategoryId = null;
+      onSaveCategory({ id, name, color });
       return;
     }
 
@@ -193,7 +208,14 @@ export function createSettingsView(
     } else if (action === 'confirm-delete-account') {
       confirmingDelete = false;
       onDeleteAccount?.();
+    } else if (action === 'edit-category' && id) {
+      editingCategoryId = id;
+      if (lastRenderProps) render(lastRenderProps);
+    } else if (action === 'cancel-edit-category') {
+      editingCategoryId = null;
+      if (lastRenderProps) render(lastRenderProps);
     } else if (action === 'delete-category' && id) {
+      if (editingCategoryId === id) editingCategoryId = null;
       onDeleteCategory(id);
     } else if (action === 'export-backup') {
       const json = onExportBackup();
@@ -209,6 +231,7 @@ export function createSettingsView(
     } else if (action === 'cloud-logout') {
       confirmingDelete = false;
       confirmingPull = false;
+      editingCategoryId = null;
       onSignOut?.();
     }
   });
@@ -407,16 +430,36 @@ export function createSettingsView(
     const activeCategories = categories.filter((c) => !c.deletedAt);
     const caps = platform.capabilities;
 
+    if (editingCategoryId && !activeCategories.some((c) => c.id === editingCategoryId)) {
+      editingCategoryId = null;
+    }
+
     const categoriesHtml = activeCategories
-      .map(
-        (cat) => `
+      .map((cat) => {
+        if (cat.id === editingCategoryId) {
+          return `
+            <div class="cat-item is-editing">
+              <form class="cat-edit-form" data-form="edit-category" data-id="${escapeHtml(cat.id)}">
+                <input class="color-input" type="color" name="color" value="${escapeHtml(cat.color || '#6366f1')}" />
+                <input class="input" name="name" value="${escapeHtml(cat.name)}" placeholder="Nome da categoria..." required />
+                <button type="submit" class="chip-btn is-selected">Salvar</button>
+                <button type="button" class="chip-btn" data-action="cancel-edit-category">Cancelar</button>
+              </form>
+            </div>
+          `;
+        }
+
+        return `
           <div class="cat-item">
             <span class="cat-dot" style="background:${escapeHtml(cat.color)}"></span>
             <span class="cat-name">${escapeHtml(cat.name)}</span>
-            <button type="button" class="chip-btn danger" data-action="delete-category" data-id="${escapeHtml(cat.id)}">Remover</button>
+            <div class="cat-item-actions">
+              <button type="button" class="chip-btn" data-action="edit-category" data-id="${escapeHtml(cat.id)}">Editar</button>
+              <button type="button" class="chip-btn danger" data-action="delete-category" data-id="${escapeHtml(cat.id)}">Remover</button>
+            </div>
           </div>
-        `
-      )
+        `;
+      })
       .join('');
 
     const desktopHtml = caps.supportsWindowControls
